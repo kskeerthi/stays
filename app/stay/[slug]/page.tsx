@@ -1,7 +1,22 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { sampleStay } from "../../../lib/stay";
 
-export default async function StayPage({
+export default function StayPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={<main className="mx-auto max-w-2xl p-8">Loading…</main>}
+    >
+      <StayContent params={params} />
+    </Suspense>
+  );
+}
+
+async function StayContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
