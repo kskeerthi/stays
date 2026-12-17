@@ -2,14 +2,34 @@
 
 import { useState } from "react";
 
+const KINDS = [
+  { value: "hotel", label: "Hotel" },
+  { value: "guesthouse", label: "Guesthouse" },
+  { value: "homestay", label: "Homestay" },
+  { value: "pg", label: "PG" },
+];
+
+const MAX_PHOTOS = 10;
+
 export default function ListYourStay() {
   const [name, setName] = useState("");
+  const [kind, setKind] = useState("guesthouse");
   const [place, setPlace] = useState("");
   const [phone, setPhone] = useState("");
   const [price, setPrice] = useState("");
+  const [mapsLink, setMapsLink] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+
+  function addPhotos(files: FileList | null) {
+    if (!files) return;
+    const urls = Array.from(files).map((f) => URL.createObjectURL(f));
+    setPhotos((old) => [...old, ...urls].slice(0, MAX_PHOTOS));
+  }
+
+  const kindLabel = KINDS.find((k) => k.value === kind)?.label;
 
   return (
-    <main className="mx-auto grid max-w-4xl gap-8 p-8 md:grid-cols-2">
+    <main className="mx-auto grid max-w-5xl gap-8 p-8 md:grid-cols-2">
       <form className="space-y-4">
         <h1 className="text-2xl font-bold">List your stay</h1>
 
@@ -20,6 +40,21 @@ export default function ListYourStay() {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
+        </label>
+
+        <label className="block">
+          Type of stay
+          <select
+            className="mt-1 w-full rounded border p-2"
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+          >
+            {KINDS.map((k) => (
+              <option key={k.value} value={k.value}>
+                {k.label}
+              </option>
+            ))}
+          </select>
         </label>
 
         <label className="block">
@@ -50,14 +85,75 @@ export default function ListYourStay() {
             onChange={(e) => setPrice(e.target.value)}
           />
         </label>
+
+        <label className="block">
+          Google Maps link
+          <input
+            className="mt-1 w-full rounded border p-2"
+            type="url"
+            placeholder="https://maps.google.com/..."
+            value={mapsLink}
+            onChange={(e) => setMapsLink(e.target.value)}
+          />
+        </label>
+
+        <label className="block">
+          Photos (up to {MAX_PHOTOS})
+          <input
+            className="mt-1 block w-full"
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={(e) => addPhotos(e.target.files)}
+          />
+        </label>
+        <p className="text-sm opacity-70">
+          {photos.length} of {MAX_PHOTOS} photos added
+        </p>
       </form>
 
       <section aria-live="polite" className="rounded border p-6">
         <p className="text-sm opacity-70">Your page, live preview</p>
         <h2 className="mt-2 text-3xl font-bold">{name || "Your stay name"}</h2>
-        <p className="mt-2 text-lg">{place || "Your town"}</p>
-        {price && <p className="mt-4">From ₹{price} per night</p>}
-        {phone && <p className="mt-1">Call: {phone}</p>}
+        <p className="mt-1 opacity-80">
+          {kindLabel}
+          {place ? ` · ${place}` : ""}
+        </p>
+
+        {photos.length > 0 && (
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {photos.map((src, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={src}
+                src={src}
+                alt={`${name || "Stay"} photo ${i + 1}`}
+                className="aspect-square w-full rounded object-cover"
+              />
+            ))}
+          </div>
+        )}
+
+        {price && <p className="mt-4 text-lg">From ₹{price} per night</p>}
+        {phone && (
+          <p className="mt-1">
+            <a className="underline" href={`tel:${phone}`}>
+              Call {phone}
+            </a>
+          </p>
+        )}
+        {mapsLink && (
+          <p className="mt-1">
+            <a
+              className="underline"
+              href={mapsLink}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              See it on Google Maps
+            </a>
+          </p>
+        )}
       </section>
     </main>
   );
