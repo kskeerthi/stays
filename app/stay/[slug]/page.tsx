@@ -1,0 +1,26 @@
+import { notFound } from "next/navigation";
+import { sampleStay } from "../../../lib/stay";
+
+export default async function StayPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  if (slug !== sampleStay.slug) notFound();
+  const s = sampleStay;
+
+  return (
+    <main className="mx-auto max-w-2xl p-8">
+      <h1 className="text-3xl font-bold">{s.name}</h1>
+      <p className="mt-1 opacity-80">{s.place}</p>
+      <p className="mt-4 text-lg">From ₹{s.pricePerNight} per night</p>
+      <p className="mt-1">
+        <a className="underline" href={`tel:${s.phone}`}>
+          Call {s.phone}
+        </a>
+      </p>
+      <p className="mt-4 text-sm opacity-70">Status: {s.verified}</p>
+    </main>
+  );
+}

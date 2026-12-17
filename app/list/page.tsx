@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
+import type { Pos } from "./MapPicker";
+
+const MapPicker = dynamic(() => import("./MapPicker"), { ssr: false });
 
 const KINDS = [
   { value: "hotel", label: "Hotel" },
@@ -18,6 +22,7 @@ export default function ListYourStay() {
   const [phone, setPhone] = useState("");
   const [price, setPrice] = useState("");
   const [mapsLink, setMapsLink] = useState("");
+  const [pos, setPos] = useState<Pos | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
 
   function addPhotos(files: FileList | null) {
@@ -97,6 +102,8 @@ export default function ListYourStay() {
           />
         </label>
 
+        <MapPicker value={pos} onChange={setPos} />
+
         <label className="block">
           Photos (up to {MAX_PHOTOS})
           <input
@@ -152,6 +159,11 @@ export default function ListYourStay() {
             >
               See it on Google Maps
             </a>
+          </p>
+        )}
+        {pos && (
+          <p className="mt-1 text-sm">
+            Pin: {pos.lat.toFixed(5)}, {pos.lng.toFixed(5)}
           </p>
         )}
       </section>
