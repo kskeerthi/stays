@@ -4,8 +4,13 @@ import { redirect } from "next/navigation";
 import { adminDb } from "../../lib/supabase";
 
 const KINDS = ["hotel", "guesthouse", "homestay", "pg"];
+const BUCKET = "stay-photos";
+const MAX_PHOTOS = 10;
+const MAX_PHOTO_BYTES = 1_000_000;
 
 export type FormState = { error: string };
+
+const GENERIC = "Sorry, we couldn't save your stay. Please try again.";
 
 function slugify(s: string) {
   return s
@@ -43,6 +48,9 @@ export async function createStay(
   const lat = num(formData.get("lat"));
   const lng = num(formData.get("lng"));
   const allowed = formData.get("allowed") === "on";
+  const files = formData
+    .getAll("photos")
+    .filter((f): f is File => f instanceof File && f.size > 0);
 
   // The server checks everything again. We never trust the browser.
   if (name.length < 2 || name.length > 80)
@@ -66,11 +74,21 @@ export async function createStay(
     return {
       error: "Please confirm you are allowed to host guests at this property.",
     };
+  if (files.length > MAX_PHOTOS)
+    return { error: `You can add up to ${MAX_PHOTOS} photos.` };
+  for (const f of files) {
+    if (f.type !== "image/jpeg" || f.size > MAX_PHOTO_BYTES)
+      return { error: "One of the photos could not be used. Try another." };
+  }
 
+  const db = adminDb();
+
+  // 1. Save the stay (hidden until the owner is verified).
   const base = slugify(name) || "stay";
+  let id: string | null = null;
   for (let i = 0; i < 5; i++) {
     const slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
-    const { error } = await adminDb()
+    const { data, error } = await db
       .from("stays")
       .insert({
         slug,
@@ -82,14 +100,50 @@ export async function createStay(
         maps_link: mapsLink || null,
         lat,
         lng,
-        published: false, // stays hidden until the owner is verified
+        published: false,
         host_confirmed_at: new Date().toISOString(),
-      });
-    if (!error) redirect("/list/saved");
-    if (error.code !== "23505") {
+      })
+      .select("id")
+      .single();
+    if (!error && data) {
+      id = data.id;
+      break;
+    }
+    if (error && error.code !== "23505") {
       console.error("createStay failed:", error.code, error.message);
-      return { error: "Sorry, we couldn't save your stay. Please try again." };
+      return { error: GENERIC };
     }
   }
-  return { error: "Sorry, we couldn't save your stay. Please try again." };
+  if (!id) return { error: GENERIC };
+
+  // 2. Upload the photos. If anything fails, undo everything.
+  const paths: string[] = [];
+  const urls: string[] = [];
+  for (let n = 0; n < files.length; n++) {
+    const path = `${id}/${n + 1}.jpg`;
+    const { error } = await db.storage
+      .from(BUCKET)
+      .upload(path, files[n], { contentType: "image/jpeg", upsert: false });
+    if (error) {
+      console.error("photo upload failed:", error.message);
+      if (paths.length) await db.storage.from(BUCKET).remove(paths);
+      await db.from("stays").delete().eq("id", id);
+      return { error: GENERIC };
+    }
+    paths.push(path);
+    urls.push(db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
+  }
+
+  // 3. Remember where the photos are.
+  if (urls.length) {
+    const { error } = await db.from("stays").update({ photos: urls }).eq("id", id);
+    if (error) {
+      console.error("saving photo links failed:", error.message);
+      await db.storage.from(BUCKET).remove(paths);
+      await db.from("stays").delete().eq("id", id);
+      return { error: GENERIC };
+    }
+  }
+
+  redirect("/list/saved");
 }
