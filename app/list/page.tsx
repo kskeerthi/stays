@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useActionState } from "react";
 import dynamic from "next/dynamic";
 import type { Pos } from "./MapPicker";
+import { createStay, type FormState } from "./actions";
 
 const MapPicker = dynamic(() => import("./MapPicker"), { ssr: false });
 
@@ -14,8 +15,11 @@ const KINDS = [
 ];
 
 const MAX_PHOTOS = 10;
+const initial: FormState = { error: "" };
 
 export default function ListYourStay() {
+  const [state, formAction, pending] = useActionState(createStay, initial);
+
   const [name, setName] = useState("");
   const [kind, setKind] = useState("guesthouse");
   const [place, setPlace] = useState("");
@@ -35,12 +39,14 @@ export default function ListYourStay() {
 
   return (
     <main className="mx-auto grid max-w-5xl gap-8 p-8 md:grid-cols-2">
-      <form className="space-y-4">
+      <form action={formAction} className="space-y-4">
         <h1 className="text-2xl font-bold">List your stay</h1>
 
         <label className="block">
           Name of your stay
           <input
+            name="name"
+            required
             className="mt-1 w-full rounded border p-2"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -50,6 +56,7 @@ export default function ListYourStay() {
         <label className="block">
           Type of stay
           <select
+            name="kind"
             className="mt-1 w-full rounded border p-2"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
@@ -65,6 +72,8 @@ export default function ListYourStay() {
         <label className="block">
           Place (town and state)
           <input
+            name="place"
+            required
             className="mt-1 w-full rounded border p-2"
             value={place}
             onChange={(e) => setPlace(e.target.value)}
@@ -72,8 +81,10 @@ export default function ListYourStay() {
         </label>
 
         <label className="block">
-          Phone number
+          Phone number (10-digit mobile)
           <input
+            name="phone"
+            required
             className="mt-1 w-full rounded border p-2"
             type="tel"
             value={phone}
@@ -84,16 +95,20 @@ export default function ListYourStay() {
         <label className="block">
           Price per night (₹)
           <input
+            name="price"
+            required
             className="mt-1 w-full rounded border p-2"
             type="number"
+            min={0}
             value={price}
             onChange={(e) => setPrice(e.target.value)}
           />
         </label>
 
         <label className="block">
-          Google Maps link
+          Google Maps link (optional)
           <input
+            name="mapsLink"
             className="mt-1 w-full rounded border p-2"
             type="url"
             placeholder="https://maps.google.com/..."
@@ -103,9 +118,11 @@ export default function ListYourStay() {
         </label>
 
         <MapPicker value={pos} onChange={setPos} />
+        <input type="hidden" name="lat" value={pos?.lat ?? ""} />
+        <input type="hidden" name="lng" value={pos?.lng ?? ""} />
 
         <label className="block">
-          Photos (up to {MAX_PHOTOS})
+          Photos (up to {MAX_PHOTOS}). Photo saving comes in the next step.
           <input
             className="mt-1 block w-full"
             type="file"
@@ -117,6 +134,25 @@ export default function ListYourStay() {
         <p className="text-sm opacity-70">
           {photos.length} of {MAX_PHOTOS} photos added
         </p>
+
+        <label className="flex items-start gap-2">
+          <input type="checkbox" name="allowed" className="mt-1" />
+          <span>I confirm I am allowed to host paying guests at this property.</span>
+        </label>
+
+        {state.error && (
+          <p role="alert" className="rounded border p-3 font-medium">
+            {state.error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded border px-5 py-2 font-semibold"
+        >
+          {pending ? "Saving…" : "Save my stay"}
+        </button>
       </form>
 
       <section aria-live="polite" className="rounded border p-6">
