@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { sampleStay } from "../../../lib/stay";
+import { getPublishedStay } from "../../../lib/stays";
 
 export default function StayPage({
   params,
@@ -22,8 +22,8 @@ async function StayContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  if (slug !== sampleStay.slug) notFound();
-  const s = sampleStay;
+  const s = await getPublishedStay(slug);
+  if (!s) notFound();
 
   return (
     <main className="mx-auto max-w-2xl p-8">
